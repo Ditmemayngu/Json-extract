@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tạo GoPay Link</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #f6f6f6;
+    }
+
+    .box {
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    }
+
+    label {
+      font-weight: bold;
+      display: block;
+      margin-top: 16px;
+      margin-bottom: 8px;
+    }
+
+    input, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      font-size: 14px;
+    }
+
+    textarea {
+      min-height: 300px;
+      font-family: monospace;
+    }
+
+    button {
+      margin-top: 16px;
+      padding: 12px 18px;
+      font-size: 16px;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      background: #111;
+      color: white;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .result {
+      margin-top: 20px;
+      padding: 14px;
+      background: #eef9ee;
+      border-radius: 8px;
+      word-break: break-all;
+      display: none;
+    }
+
+    .error {
+      margin-top: 20px;
+      padding: 14px;
+      background: #ffecec;
+      border-radius: 8px;
+      color: #b00020;
+      display: none;
+    }
+
+    .note {
+      font-size: 13px;
+      color: #666;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Tạo GoPay Link</h2>
+
+    <label for="apiKey">API Key của bạn</label>
+    <input
+      id="apiKey"
+      type="password"
+      placeholder="Dán API Key vào đây..."
+      autocomplete="off"
+    />
+    <div class="note">
+      API Key chỉ dùng trong trình duyệt này, không lưu lên server.
+    </div>
+
+    <label for="rawData">Raw JSON</label>
+    <textarea id="rawData" placeholder="Dán JSON vào đây..."></textarea>
+
+    <button id="submitBtn" onclick="createLink()">Tạo link</button>
+
+    <div id="resultBox" class="result">
+      <strong>URL:</strong>
+      <input id="resultUrl" readonly />
+      <button onclick="copyUrl()">Copy URL</button>
+    </div>
+
+    <div id="errorBox" class="error"></div>
+  </div>
+
+  <script>
+    async function createLink() {
+      const apiKey = document.getElementById("apiKey").value.trim();
+      const rawData = document.getElementById("rawData").value;
+
+      const submitBtn = document.getElementById("submitBtn");
+      const resultBox = document.getElementById("resultBox");
+      const errorBox = document.getElementById("errorBox");
+      const resultUrl = document.getElementById("resultUrl");
+
+      resultBox.style.display = "none";
+      errorBox.style.display = "none";
+      errorBox.innerText = "";
+
+      if (!apiKey) {
+        errorBox.innerText = "Bạn chưa nhập API Key.";
+        errorBox.style.display = "block";
+        return;
+      }
+
+      if (!rawData.trim()) {
+        errorBox.innerText = "Bạn chưa nhập JSON.";
+        errorBox.style.display = "block";
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.innerText = "Đang tạo...";
+
+      try {
+        const res = await fetch("https://bizmailer.org/api/trial-gopay-link", {
+          method: "POST",
+          headers: {
+            "X-API-Key": apiKey,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            raw_data: rawData
+          })
+        });
+
+        let data = null;
+
+        try {
+          data = await res.json();
+        } catch {
+          throw new Error("API không trả về JSON hợp lệ.");
+        }
+
+        if (!res.ok) {
+          throw new Error(data.error || data.message || "API trả về lỗi.");
+        }
+
+        if (!data.url) {
+          throw new Error("API không trả về trường url.");
+        }
+
+        resultUrl.value = data.url;
+        resultBox.style.display = "block";
+
+        await navigator.clipboard.writeText(data.url);
+      } catch (err) {
+        errorBox.innerText = err.message;
+        errorBox.style.display = "block";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Tạo link";
+      }
+    }
+
+    async function copyUrl() {
+      const url = document.getElementById("resultUrl").value;
+
+      if (!url) return;
+
+      await navigator.clipboard.writeText(url);
+      alert("Đã copy URL.");
+    }
+  </script>
+</body>
+</html>
